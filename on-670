@@ -1,0 +1,53 @@
+#!/bin/bash
+# on-670: run a Vulkan program on the GTX 670 (nouveau) instead of the 1660 Ti.
+#
+#   on-670 --vulkan vkcube
+#   Steam, a game's launch options:  on-670 --vulkan %command%
+#
+# OpenGL can't reach the 670 on this desktop. Mesa's OpenGL needs DRI3 from the
+# X server, and the X screen belongs to the NVIDIA driver, which refuses it to
+# Mesa ("screen 0 does not appear to be DRI3 capable"). Mesa then falls back
+# to software, or to zink, which probes the 670 through NVK, and that probe
+# froze X on 2026-12-16 13:19. So without --vulkan, on-670 stops and explains.
+#
+# Vulkan goes to NVK, Mesa's Vulkan driver for the 670. It isn't finished for
+# Kepler cards (Mesa 24.2), and it puts a second 3D context on the 670 next to
+# X. That has frozen or crashed X three times so far: save your work first.
+set -euo pipefail
+
+GTX670="10de:1189"
+NVK_ICD=/usr/share/vulkan/icd.d/nouveau_icd.x86_64.json
+NVK_HIDDEN=/usr/share/vulkan/hidden-icd.d/nouveau_icd.x86_64.json   # hide-nvk.sh
+
+if [[ $# -eq 0 || "$1" == -h || "$1" == --help ]]; then
+    sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'
+    exit 2
+fi
+if [[ "$1" != --vulkan ]]; then
+    cat >&2 <<'EOF'
+on-670: OpenGL programs can't render on the GTX 670 on this desktop.
+  The X screen belongs to the NVIDIA driver, and it won't give Mesa the DRI3
+  access that OpenGL on a second GPU needs. Mesa would fall back to software
+  rendering, or probe the 670 through Vulkan (that froze X on 2026-12-16).
+  Vulkan programs can run there: on-670 --vulkan PROGRAM (save your work first).
+EOF
+    exit 3
+fi
+shift
+[[ $# -gt 0 ]] || { echo "on-670: --vulkan needs a program to run" >&2; exit 2; }
+
+addr="$(lspci -D -n -d "$GTX670" | awk 'NR == 1 { print $1 }')"
+[[ -n "$addr" ]] || { echo "on-670: there's no GTX 670 ($GTX670) in this machine" >&2; exit 1; }
+
+icd="$NVK_HIDDEN"
+[[ -e "$icd" ]] || icd="$NVK_ICD"
+[[ -e "$icd" ]] || { echo "on-670: NVK isn't installed (sudo apt install mesa-vulkan-drivers)" >&2; exit 1; }
+
+echo "on-670: a second 3D context on the 670 has frozen X before; save your work." >&2
+
+# Vulkan: only NVK, even though hide-nvk.sh hides it from everything else.
+unset VK_LOADER_DRIVERS_DISABLE VK_LOADER_DRIVERS_SELECT
+export VK_DRIVER_FILES="$icd"
+export VK_ICD_FILENAMES="$icd"
+export NVK_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+exec "$@"

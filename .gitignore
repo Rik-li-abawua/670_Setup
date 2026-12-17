@@ -1,0 +1,8 @@
+# NVIDIA's extracted firmware: not ours to pass on (see README)
+firmware/
+# per-machine output
+*.log
+backup-*/
+__pycache__/
+# built from gpu-load.c
+gpu-load
