@@ -65,3 +65,13 @@ no program opens a second 3D context on it), `fstab-fix.py`.
   NVIDIA doesn't allow passing these files on.
 - Logs (`*.log`), the `backup-*` folders the sudo scripts write, and the
   `gpu-load` binary.
+
+## See also
+
+[Desktop_Aura](https://github.com/zelon88/Desktop_Aura): the keyboard and
+case lighting, elecdex on each of the five monitors, and the Codestream
+screensaver on this machine (`machines/PuterVIIII`).
+
+## License
+
+GPL-3.0: see `LICENSE`.
