@@ -1,8 +1,4 @@
-# 670_Setup
-
-A GTX 670 (Kepler, nouveau) driving extra monitors next to a GTX 1660 Ti on
-NVIDIA's 570 driver, in one X11 desktop (Lubuntu 24.04, LXQt, SDDM, kernel
-6.8). The 1660 Ti renders everything. The 670 only shows its part of the
+Regarding the 670 setup, a GTX 670 card utilizing the Kepler architecture and nouveau drivers is being used to power additional monitors alongside a GTX 1660 Ti running on NVIDIA's 570 driver, all within a single X11 desktop environment on Lubuntu 24.04, LXQt, SDDM, and kernel 6.8. While the 1660 Ti handles all rendering tasks, the 670 is responsible solely for displaying its designated portion of the screen.
 desktop: X copies it over with reverse PRIME ("Sink Output").
 
 Each script explains itself in its first lines. Scripts marked *sudo*
