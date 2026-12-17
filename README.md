@@ -55,6 +55,7 @@ no program opens a second 3D context on it), `fstab-fix.py`.
   monitor is showing it. `heal-670.sh` switches that monitor to a narrower mode
   and back, which makes X rebuild the buffer and give every monitor a fresh id.
   Then it repaints. `heal-670.sh --install` does this automatically.
+  `xserver-issue.md` is a draft bug report for X, with an untested fix.
 
 ## Not in the repo
 
