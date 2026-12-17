@@ -6,14 +6,14 @@ NVIDIA's 570 driver, in one X11 desktop (Lubuntu 24.04, LXQt, SDDM, kernel
 desktop: X copies it over with reverse PRIME ("Sink Output").
 
 Each script explains itself in its first lines. Scripts marked *sudo*
-change the system. `fw.sh`, `hide-nvk.sh`, `keep-1908.sh` and `heal-670.sh`
-take `--undo`, and `undo-gpu.sh` undoes everything except the kernel.
+change the system. `fw.sh`, `hide-nvk.sh`, `hide-va.sh`, `keep-1908.sh` and
+`heal-670.sh` take `--undo`, and `undo-gpu.sh` undoes everything except the kernel.
 
 ## Setup, in order
 
 | Script | What it does |
 | --- | --- |
-| `install.sh` *(sudo)* | nouveau for the 670, the X config, the SDDM display hook, `hide-nvk.sh`, the fstab fix; then reboot |
+| `install.sh` *(sudo)* | nouveau for the 670, the X config, the SDDM display hook, `hide-nvk.sh`, `hide-va.sh`, the fstab fix; then reboot |
 | `check.sh` | after each reboot: did every part take? Lines marked `FIX` say what to run |
 | `kernel.sh` *(sudo)* | Ubuntu's current 6.8 kernel, and checks that the NVIDIA and it87 DKMS modules build for it |
 | `fw.sh` *(sudo)* | nouveau runs NVIDIA's context-switch firmware on the 670 (needs `firmware/`, see below) |
@@ -24,7 +24,9 @@ take `--undo`, and `undo-gpu.sh` undoes everything except the kernel.
 Parts that `install.sh` runs, and that also run alone: `fix-x.sh` (X loading
 no driver for the 670), `fix-login.sh` (static during login; uses
 `gtx670-layout.py`), `hide-nvk.sh` (hides NVK, Mesa's Vulkan for the 670, so
-no program opens a second 3D context on it), `fstab-fix.py`.
+no program opens a second 3D context on it), `hide-va.sh` (the same for
+Mesa's VA-API video driver for the 670, which Steam, browsers and video
+players load when they look for hardware decoding), `fstab-fix.py`.
 
 ## Tools
 

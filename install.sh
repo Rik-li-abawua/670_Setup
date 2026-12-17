@@ -130,6 +130,8 @@ EOF
 bash "$HERE/fix-login.sh" || die "fix-login.sh stopped"
 # Keep Vulkan programs from probing the 670: see hide-nvk.sh.
 bash "$HERE/hide-nvk.sh" || die "hide-nvk.sh stopped"
+# Keep video decoding (VA-API) from probing the 670: see hide-va.sh.
+bash "$HERE/hide-va.sh" || die "hide-va.sh stopped"
 
 # --- fstab -------------------------------------------------------------------
 

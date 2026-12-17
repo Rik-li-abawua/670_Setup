@@ -165,7 +165,7 @@ if systemctl is-enabled gtx670-clock.service >/dev/null 2>&1; then
 fi
 tail -n 1 "$HOME/Desktop/GTX670-setup/context-test.log" 2>/dev/null | sed 's/^/        last context test: /'
 
-echo "== Vulkan probes of the 670"
+echo "== Programs that probe the 670 (Vulkan, VA-API video)"
 nvk_visible=no
 [[ -e /usr/share/vulkan/icd.d/nouveau_icd.x86_64.json ]] && nvk_visible=yes
 if [[ "$nvk_visible" == no ]] && grep -qxF 'VK_LOADER_DRIVERS_DISABLE=*nouveau*' /etc/environment 2>/dev/null; then
@@ -174,6 +174,20 @@ if [[ "$nvk_visible" == no ]] && grep -qxF 'VK_LOADER_DRIVERS_DISABLE=*nouveau*'
         echo "        (this login predates it: log out and in so every program gets it)"
 else
     verdict no "any Vulkan program opens a 3D context on the 670, which can freeze X (sudo bash $HOME/Desktop/GTX670-setup/hide-nvk.sh)"
+fi
+# Mesa's VA-API driver for the 670: Chromium (Steam's web helper, Electron
+# apps), Firefox, mpv and VLC load it when they look for hardware video
+# decoding, and it opens a 3D context on the 670 (X crash 2026-12-17 00:59).
+va_visible=""
+for f in /usr/lib/x86_64-linux-gnu/dri/nouveau_drv_video.so /usr/lib/i386-linux-gnu/dri/nouveau_drv_video.so; do
+    [[ -e "$f" || -L "$f" ]] && va_visible+=" $f"
+done
+if [[ -z "$va_visible" ]] && grep -qxF 'LIBVA_DRIVER_NAME=nvidia' /etc/environment 2>/dev/null; then
+    verdict ok "nouveau's VA-API driver is hidden, so video players and browsers (Steam's too) don't open a 3D context on the 670"
+    [[ "${LIBVA_DRIVER_NAME:-}" == nvidia ]] ||
+        echo "        (this login predates it: log out and in so every program gets it)"
+else
+    verdict no "Steam, browsers, Electron apps and video players open a 3D context on the 670 when they look for video decoding, which crashes X (sudo bash $HOME/Desktop/GTX670-setup/hide-va.sh)"
 fi
 
 echo "== Context-switch firmware on the 670"
@@ -184,8 +198,11 @@ if [[ -e "$fwconf" ]]; then
         [[ -s "/lib/firmware/nouveau/$f" ]] || fwmissing+=" $f"
     done
     # nouveau logs nothing when NVIDIA's firmware loads, only when it doesn't.
+    # Only the context-switch firmware (fuc409*, fuc41a*): when a program
+    # probes the 670's video engine, nouveau also logs missing nve4_fuc084*
+    # (video firmware, never installed), which doesn't matter here.
     fwerr="$(journalctl -b -k --no-pager -o cat 2>/dev/null |
-             grep -E 'gr: failed to load|firmware load for nouveau/' | head -4)"
+             grep -E 'gr: failed to load|firmware load for nouveau/nve4_fuc4(09|1a)' | head -4)"
     if [[ -n "$fwmissing" ]]; then
         verdict no "NvGrUseFW=1 is set, but /lib/firmware/nouveau lacks:$fwmissing (sudo bash $HOME/Desktop/GTX670-setup/fw.sh)"
     elif (( $(stat -c %Y "$fwconf") > $(date -d "$(uptime -s)" +%s) )); then
@@ -199,20 +216,40 @@ if [[ -e "$fwconf" ]]; then
 else
     echo "        nouveau's own (NVIDIA's instead: sudo bash $HOME/Desktop/GTX670-setup/fw.sh)"
 fi
-n="$(journalctl -b -k --no-pager -o cat 2>/dev/null | grep -c 'CTXSW_TIMEOUT')"
-[[ "$n" == 0 ]] && verdict ok "no context-switch timeouts this boot" ||
-    verdict no "$n context-switch timeout(s) this boot: journalctl -b -k | grep -A4 CTXSW_TIMEOUT"
+# After X dies, SDDM starts a new one, so only errors since the running X
+# started count; earlier ones are reported as history.
+xpid="$(pgrep -o -x Xorg || true)"
+xsince=""
+[[ -n "$xpid" ]] && xsince="@$(( $(date +%s) - $(ps -o etimes= -p "$xpid" | tr -d ' ') ))"
+count_k() {  # count_k SINCE REGEX: kernel lines this boot (since SINCE, if set)
+    journalctl -b -k --no-pager -o cat ${1:+--since "$1"} 2>/dev/null | grep -cE "$2"
+}
+earlier() {  # earlier TOTAL NOW WHAT
+    (( $1 > $2 )) && echo "        ($(( $1 - $2 )) $3 earlier this boot, from an X server that has since ended)"
+    return 0
+}
+xstart=""
+[[ -n "$xsince" ]] && xstart="$(date -d "$xsince" +%H:%M)"
+pat='CTXSW_TIMEOUT'
+total="$(count_k "" "$pat")"; n="$(count_k "$xsince" "$pat")"
+if [[ "$n" == 0 ]]; then
+    verdict ok "no context-switch timeouts${xstart:+ since X started at $xstart}"
+else
+    verdict no "$n context-switch timeout(s)${xstart:+ since X started at $xstart}: journalctl -b -k | grep -A4 CTXSW_TIMEOUT"
+fi
+earlier "$total" "$n" "timeout(s)"
 # X's own channel on the 670 (the PRIME copy). After a second 3D program, it
 # can lose its state (ILLEGAL_CLASS) and then stall (nv50cal_space: -16): X
 # keeps running, but the 670's monitors stop updating and X spins a CPU core.
-n="$(journalctl -b -k --no-pager -o cat 2>/dev/null |
-     grep -cE 'Xorg\[[0-9]+\].*(ILLEGAL_CLASS|nv50cal_space|killed)|ILLEGAL_CLASS ch [0-9]+ \[[0-9a-f]+ Xorg')"
+pat='Xorg\[[0-9]+\].*(ILLEGAL_CLASS|nv50cal_space|killed)|ILLEGAL_CLASS ch [0-9]+ \[[0-9a-f]+ Xorg'
+total="$(count_k "" "$pat")"; n="$(count_k "$xsince" "$pat")"
 if [[ "$n" == 0 ]]; then
-    verdict ok "X's channel on the 670 logged no errors this boot"
+    verdict ok "X's channel on the 670 logged no errors${xstart:+ since X started at $xstart}"
 else
-    last="$(journalctl -b -k --no-pager -o short 2>/dev/null | grep -E 'Xorg\[[0-9]+\].*(ILLEGAL_CLASS|nv50cal_space|killed)|ILLEGAL_CLASS ch [0-9]+ \[[0-9a-f]+ Xorg' | tail -1 | awk '{print $3}')"
-    verdict no "X's channel on the 670 logged $n errors this boot (last at $last): if its monitors are frozen, reboot"
+    last="$(journalctl -b -k --no-pager -o short ${xsince:+--since "$xsince"} 2>/dev/null | grep -E "$pat" | tail -1 | awk '{print $3}')"
+    verdict no "X's channel on the 670 logged $n errors${xstart:+ since X started at $xstart} (last at $last): if its monitors are frozen, reboot"
 fi
+earlier "$total" "$n" "error(s) on X's channel"
 
 echo "== fstab"
 if findmnt --verify 2>&1 | grep -q -E 'parse error at|more than once'; then

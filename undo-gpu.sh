@@ -36,4 +36,6 @@ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keep-1908.sh" --undo || true
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/heal-670.sh" --undo || true
 # NVK can probe the 670 freely again once nouveau is blacklisted.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hide-nvk.sh" --undo || true
+# Same for nouveau's VA-API driver (hide-va.sh).
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hide-va.sh" --undo || true
 echo "Done. Reboot to finish."
