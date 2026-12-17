@@ -1,12 +1,17 @@
-<!-- Draft for https://gitlab.freedesktop.org/xorg/xserver/-/issues (not posted yet).
-     The patch below is untested: X wasn't rebuilt on this machine. -->
+<!-- Not posted yet. To post: https://gitlab.freedesktop.org/xorg/xserver/-/issues/new
+     (a gitlab.freedesktop.org account; X.org takes no issues on GitHub).
+     Title: the "# " line below, without the "# ".
+     Description: everything from "## Setup" to the end of this file.
+     Checked against master on 2026-12-17; the patch applies there but is
+     untested: X wasn't rebuilt on this machine. -->
 
 # modesetting: reverse PRIME sink removes the framebuffer another CRTC is scanning out
 
 ## Setup
 
 - xserver 21.1.12 (Ubuntu 24.04, 2:21.1.12-1ubuntu1.9). The code involved is
-  unchanged in master.
+  the same in master (checked 2026-12-17; master's `drmmode_crtc_get_fb_id()`
+  only gained a TearFree branch).
 - Source: NVIDIA proprietary 570 (GTX 1660 Ti). Sink Output: modesetting with
   glamor on nouveau (GTX 670, GK104), so `reverse_prime_offload_mode` is TRUE.
   Kernel 6.8.
@@ -44,7 +49,7 @@ Side effects:
 - `randr: falling back to unsynchronized pixmap sharing` is logged only on an
   output's first setup, so these later re-sets leave nothing in the log.
 
-## Untested fix
+## Untested fix (against master)
 
 Share one framebuffer id for `front_bo` among all sink CRTCs, and don't remove
 it on detach. `drmmode_xf86crtc_resize()` already replaces it, and
@@ -53,27 +58,30 @@ it on detach. `drmmode_xf86crtc_resize()` already replaces it, and
 ```diff
 --- a/hw/xfree86/drivers/modesetting/drmmode_display.c
 +++ b/hw/xfree86/drivers/modesetting/drmmode_display.c
-@@ drmmode_crtc_get_fb_id
-     if (drmmode_crtc->prime_pixmap) {
-         if (!drmmode->reverse_prime_offload_mode) {
-             msPixmapPrivPtr ppriv =
+@@ -641,8 +641,12 @@
                  msGetPixmapPriv(drmmode, drmmode_crtc->prime_pixmap);
              *fb_id = ppriv->fb_id;
              *x = 0;
 -        } else
 +        } else {
-+            *fb_id = drmmode->fb_id;    /* imported below if still 0 */
++            /* One fb for front_bo, shared by every sink CRTC: imported
++             * below if there is none yet. */
++            *fb_id = drmmode->fb_id;
              *x = drmmode_crtc->prime_pixmap_x;
 +        }
          *y = 0;
      }
-@@ drmmode_set_target_scanout_pixmap_gpu
+     else if (trf->buf[trf->back_idx ^ 1].px) {
+@@ -1967,10 +1971,8 @@
+ 
      if (*target) {
          PixmapStopDirtyTracking(&(*target)->drawable, screenpix);
 -        if (drmmode->fb_id) {
 -            drmModeRmFB(drmmode->fd, drmmode->fb_id);
 -            drmmode->fb_id = 0;
 -        }
++        /* Keep drmmode->fb_id: other sink CRTCs may still scan it out.
++         * drmmode_xf86crtc_resize() and drmmode_free_bos() remove it. */
          drmmode_crtc->prime_pixmap_x = 0;
          *target = NULL;
      }
